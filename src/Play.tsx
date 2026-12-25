@@ -3,6 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { BLUE, Head, INK, PINK, RED, Star, TapeLine, Thing, YELL, type Mood, type Pair } from './art';
 import { buzz, NATIVE } from './feel';
+import { brag, ShareMark } from './More';
 import { tapeOf } from './goods';
 import { check, isDone, node, pinkSide, pull, spot, type Room, type Verdict } from './rules';
 import { play, playStep } from './sound';
@@ -131,7 +132,7 @@ export function Play({ room, title, pair, fight, tape, lesson, width, height, to
           <>
             {offer && <Pop wait={900} style={{ position: 'absolute', left: 14, right: 14, bottom: 114 }}>{offer}</Pop>}
             <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', height: 50, gap: 2 }}>{[1, 2, 3].map((n) => <Pop key={n} wait={n * 170 - 50}><Star size={48} on={n <= stars} /></Pop>)}<Pop wait={620} style={{ marginLeft: 8 }}><T size={18} color="#fff" lines={2}>{`${reward.points || reward.bonus ? `+${reward.points + reward.bonus}` : 'Split!'}${reward.bonus ? ' bonus!' : ''}\n${reward.total}`}</T></Pop></View>
-            <View style={{ flexDirection: 'row', gap: 10 }}>{(extra || stars < 3) && <Btn label={extra?.label ?? 'Redo'} size={20} h={58} color="#fff" style={{ width: 104 }} onPress={extra?.go ?? onRedo} />}<Btn label={next} size={27} h={58} tilt={-1} style={{ flex: 1 }} onPress={onNext} /></View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>{(extra || stars < 3) && <Btn label={extra?.label ?? 'Redo'} size={20} h={58} color="#fff" style={{ width: 104 }} onPress={extra?.go ?? onRedo} />}{!extra && stars === 3 && <Btn label="Share" h={58} color="#fff" style={{ width: 70 }} onPress={() => { play('tap'); brag(`🍕📏 ${title}: I split the room fairly with one line of tape in Tape Truce. ⭐⭐⭐ Can you?`); }}><ShareMark /></Btn>}<Btn label={next} size={27} h={58} tilt={-1} style={{ flex: 1 }} onPress={onNext} /></View>
           </>
         ) : (
           <>

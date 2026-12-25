@@ -19,8 +19,10 @@ import type { Room } from './src/rules';
 import { doneToday, fightOf, finish, listOf, newSave, nextIn, plan, readSave, roomOf, TOUGH, type Place, type Save, type Took } from './src/save';
 import { Daily, Mates, Page, Points, Rooms, Shop, Tapes } from './src/Screens';
 import { play } from './src/sound';
-import { Bits, Btn, Halves, Note, Pop, Rock, Round, Strip, T } from './src/ui';
+import { Bits, Btn, Halves, Note, Pop, Rock, Round, Strip, T, FONT } from './src/ui';
 import { useTill } from './src/useTill';
+import { More } from './src/More';
+import { goodMoment } from './src/review';
 
 type Phase = 'load' | 'home' | 'play' | 'rooms' | 'daily' | 'tape' | 'mates' | 'shop' | 'badges';
 type Game = { id: number; place: Place; room: Room; lesson: number };
@@ -104,7 +106,7 @@ function Game() {
         {phase === 'home' && <Home save={save} width={width} height={height} {...box} today={today} sound={sound} flip={flipSound} to={onward(save)} label={named(onward(save))} onPlay={() => enter(onward(save))} onExtra={() => enter({ is: 'extra', n: save.clean })} open={open} />}
         {phase === 'play' && game && <Play key={game.id} room={game.room} title={named(game.place)} pair={pair} fight={fightOf(game.place)} tape={shown.tape} lesson={game.lesson} width={width} height={height} {...box}
           streak={game.place.is === 'extra' && save.clean > 0 ? `x${save.clean}` : undefined}
-          onDone={(d) => { const t = finish(now.current, game.place, d.stars, d.checks, today); keep(t.save); setTook(t); if (t.bonus) play('day'); }}
+          onDone={(d) => { const t = finish(now.current, game.place, d.stars, d.checks, today); keep(t.save); setTook(t); if (t.bonus) play('day'); const id = games.current; if (d.stars === 3) goodMoment(() => at.current === 'play' && games.current === id); }}
           reward={took && { points: took.points, bonus: took.bonus, total: !tape ? `${save.points} stars` : gap <= 0 ? `${tape.name} tape is ready!` : save.solved < 2 ? 'stars buy tape' : near && near.step.part > 0.6 ? `${near.badge.name} ${near.step.have}/${near.step.need}` : `${gap} to ${tape.name} tape` }}
           extra={took && waiting(save, BADGES) ? { label: 'Badge!', go: () => open('badges') } : took && tape && gap <= 0 && save.solved > 2 ? { label: 'Tape!', go: () => open('tape') } : null}
           offer={deal && <Offer good={deal} keep={!!lent} till={till} onTry={() => tryOut(deal.sku)} />}
@@ -130,7 +132,7 @@ function Home({ save, width, height, top, bottom, today, sound, flip, to, label,
   return (
     <View style={{ flex: 1, paddingTop: top + 8, paddingBottom: bottom + 10, paddingHorizontal: 14, justifyContent: 'space-between' }}>
       <Halves w={width} h={height} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Round is={sound ? 'sound' : 'mute'} label="Sound" onPress={flip} />{save.streak.days > 0 && <Strip color="#fff" h={34} tilt={2} style={{ width: 130 }}><T size={18}>{`${save.streak.days} day streak`}</T></Strip>}<Points n={save.points} /></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flexDirection: 'row', gap: 8 }}><Round is={sound ? 'sound' : 'mute'} label="Sound" onPress={flip} /><More font={{ fontFamily: FONT }} look={{ width: 44, height: 44, borderRadius: 8, borderWidth: 3, borderColor: INK, backgroundColor: RED }} onTap={() => play('tap')} /></View>{save.streak.days > 0 && <Strip color="#fff" h={34} tilt={2} style={{ width: 118 }}><T size={18}>{`Streak: ${save.streak.days}`}</T></Strip>}<Points n={save.points} /></View>
       <View><Pop tilt={-4}><Strip color={YELL} h={70} style={{ marginHorizontal: 18 }}><T size={56} style={{ lineHeight: 62 }}>TAPE TRUCE</T></Strip></Pop><Pop wait={140} tilt={2}><Strip color="#fff" h={32} style={{ marginHorizontal: 34, marginTop: -4 }}><T size={19}>One line. Two bad roommates.</T></Strip></Pop></View>
       <View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{line.map((x, i) => <Pop key={x} wait={i * 700} tilt={i ? 2 : -2} style={{ width: '48%' }}><Note style={{ paddingHorizontal: 6, height: 46, justifyContent: 'center' }}><T size={16} lines={2} style={{ textAlign: 'center' }}>{x}</T></Note></Pop>)}</View>

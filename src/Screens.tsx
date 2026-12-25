@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { BLUE, Head, INK, PAIRS, pairOf, PINK, RED, Star, Swatch, YELL } from './art';
+import { brag } from './More';
 import { GOODS, hasGood, hasTape, SITE, TAPES } from './goods';
 import { doneToday, listOf, nextIn, shareText, starsOf, TOUGH, type Place, type Save } from './save';
 import { play } from './sound';
@@ -41,7 +42,7 @@ export function Rooms({ save, onPick, onShop }: { save: Save; onPick: (p: Place)
 
 export function Daily({ save, today, onPick, onNudge }: { save: Save; today: number; onPick: (p: Place) => void; onNudge: () => void }) {
   const [day, setDay] = useState(today), row = save.daily[day] ?? [], done = row.filter(Boolean).length, date = (d: number) => new Date(Date.now() - (today - d) * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), first = Math.max(0, today - 6);
-  const tell = () => { play('tap'); Share.share({ message: `${shareText(save, day)}\n${SITE}` }).catch(() => {}); };
+  const tell = () => { play('tap'); brag(shareText(save, day)); };
   return (
     <>
       <View style={{ flexDirection: 'row', gap: 6 }}>{Array.from({ length: today - first + 1 }, (_, i) => first + i).map((d) => { const n = doneToday(save, d); return <Pressable key={d} accessibilityRole="tab" accessibilityLabel={date(d)} accessibilityState={{ selected: d === day }} onPress={() => { play('tap'); setDay(d); }} style={[s.tab, { flex: 1, height: 56, maxWidth: 90 }, d === day && { backgroundColor: YELL }]}><T size={15}>{d === today ? 'Today' : date(d)}</T><View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((k) => <View key={k} style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: INK, backgroundColor: k < n ? RED : '#fff' }} />)}</View></Pressable>; })}</View>
