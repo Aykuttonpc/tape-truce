@@ -7,6 +7,9 @@ import { BLUE, Icon, INK, pairOf, PINK, RED, YELL, type Mood } from './src/art';
 import { dayOf } from './src/days';
 import { buzz, NATIVE } from './src/feel';
 import { buyTape, GOODS, grant, hasTape, nextTape, TAPES } from './src/goods';
+import { Badges, Count } from './src/Badges';
+import { BADGES, prizeOf } from './src/badges';
+import { claim, closest, stepOf, waiting, type Badge } from './src/climb';
 import { useKeep } from './src/keep';
 import { Play, Versus } from './src/Play';
 import { askNudges, setNudges } from './src/remind';
@@ -17,7 +20,7 @@ import { play } from './src/sound';
 import { Bits, Btn, Halves, Note, Pop, Rock, Round, Strip, T } from './src/ui';
 import { useTill } from './src/useTill';
 
-type Phase = 'load' | 'home' | 'play' | 'rooms' | 'daily' | 'tape' | 'mates' | 'shop';
+type Phase = 'load' | 'home' | 'play' | 'rooms' | 'daily' | 'tape' | 'mates' | 'shop' | 'badges';
 type Game = { id: number; place: Place; room: Room; lesson: number };
 const FONTS: Record<string, number> = Platform.OS === 'web' ? { GochiHand_400Regular: require('@expo-google-fonts/gochi-hand/400Regular/GochiHand_400Regular.ttf') } : {};
 
@@ -29,7 +32,7 @@ function Game() {
   const [phase, setPhase] = useState<Phase>('load'), at = useRef<Phase>('load'), from = useRef<Phase>('home');
   const [game, setGame] = useState<Game | null>(null), [took, setTook] = useState<Took | null>(null), [won, setWon] = useState('');
   const roll = useRef(new Animated.Value(0)).current, busy = useRef(false), games = useRef(0);
-  const { save, now, keep, sure, ready, sound, flipSound } = useKeep<Save>(newSave, readSave, (s) => (s.solved ? go('home') : start({ is: 'flat', n: 0 })));
+  const { save, now, keep, sure, ready, sound, flipSound } = useKeep<Save>(newSave, readSave, () => go('home'));
   const till = useTill(ready, async (sku, asked) => {
     const next = grant(now.current, sku);
     if (next !== now.current) keep(next);
@@ -60,11 +63,18 @@ function Game() {
   const onward = (s: Save): Place => { const f = nextIn(s, 'flat'), m = nextIn(s, 'mansion'); return f < listOf('flat').length ? { is: 'flat', n: f } : s.packs.includes('mansion') && m < listOf('mansion').length ? { is: 'mansion', n: m } : { is: 'extra', n: s.clean }; };
   const after = (p: Place, s: Save): Place | null => p.is === 'daily' ? (p.n < 2 ? { ...p, n: p.n + 1 } : null) : p.is === 'extra' ? { is: 'extra', n: s.clean } : p.n + 1 < listOf(p.is).length ? { is: p.is, n: p.n + 1 } : onward(s);
   const named = (p: Place) => (p.is === 'flat' ? `Room ${p.n + 1}` : p.is === 'mansion' ? `Mansion ${p.n + 1}` : p.is === 'daily' ? `${p.day === today ? 'Today' : `Day ${p.day + 1}`}: ${TOUGH[p.n]}` : 'Extra room');
+  const near = closest(save, BADGES);
   const useIt = (id: string) => {
     const t = TAPES.find((x) => x.id === id)!;
     let s = now.current;
     if (!hasTape(s, t)) { const b = buyTape(s, t); if (!b) { play('wrong', 0.6); buzz('bad'); return; } s = b; play('buy'); buzz('good'); } else play('start');
     keep({ ...s, tape: id });
+  };
+  const take = (b: Badge<Save>) => {
+    const was = now.current, s = claim(was, b);
+    if (s === was) { play('wrong', 0.5); return; }
+    keep({ ...s, points: s.points + prizeOf(stepOf(was, b).tier) });
+    play('buy'); buzz('good');
   };
 
   useEffect(() => {
@@ -90,13 +100,14 @@ function Game() {
         {phase === 'play' && game && <Play key={game.id} room={game.room} title={named(game.place)} pair={pair} fight={fightOf(game.place)} tape={save.tape} lesson={game.lesson} width={width} height={height} {...box}
           streak={game.place.is === 'extra' && save.clean > 0 ? `x${save.clean}` : undefined}
           onDone={(d) => { const t = finish(now.current, game.place, d.stars, d.checks, today); keep(t.save); setTook(t); if (t.bonus) play('day'); }}
-          reward={took && { points: took.points, bonus: took.bonus, total: !tape ? `${save.points} stars` : gap <= 0 ? `${tape.name} tape is ready!` : save.solved < 2 ? 'stars buy tape' : `${gap} to ${tape.name} tape` }}
-          extra={took && tape && gap <= 0 && save.solved > 2 ? { label: 'Tape!', go: () => open('tape') } : null}
+          reward={took && { points: took.points, bonus: took.bonus, total: !tape ? `${save.points} stars` : gap <= 0 ? `${tape.name} tape is ready!` : save.solved < 2 ? 'stars buy tape' : near && near.step.part > 0.6 ? `${near.badge.name} ${near.step.have}/${near.step.need}` : `${gap} to ${tape.name} tape` }}
+          extra={took && waiting(save, BADGES) ? { label: 'Badge!', go: () => open('badges') } : took && tape && gap <= 0 && save.solved > 2 ? { label: 'Tape!', go: () => open('tape') } : null}
           next={next ? 'NEXT FIGHT' : 'ALL DONE'} onNext={() => (next ? enter(next) : open('daily'))} onRedo={() => { play('tap'); setTook(null); setGame({ ...game, id: ++games.current }); }} onQuit={close} />}
         {phase === 'rooms' && <Page title="Rooms" color="#7B3FE4" {...box} right={<Points n={save.points} />} onClose={close}><Rooms save={save} onPick={enter} onShop={shop} /></Page>}
         {phase === 'daily' && <Page title="Daily fights" color="#0FA38C" {...box} right={<Points n={save.points} />} onClose={close}><Daily save={save} today={today} onPick={enter} onNudge={() => { askNudges().then((ok) => keep({ ...now.current, nudge: ok ? 'on' : 'off' })).catch(() => keep({ ...now.current, nudge: 'off' })); }} /></Page>}
         {phase === 'tape' && <Page title="Tape" color="#E8431F" {...box} right={<Points n={save.points} />} onClose={close}><Tapes save={save} width={width} height={inner} onPick={useIt} onShop={shop} /></Page>}
         {phase === 'mates' && <Page title="Roommates" color="#7B3FE4" {...box} onClose={close}><Mates save={save} onPick={(id) => { play('start'); keep({ ...now.current, pair: id }); }} onShop={shop} /></Page>}
+        {phase === 'badges' && <Page title="Badges" color="#E0367F" {...box} right={<Points n={save.points} />} onClose={close}><Badges save={save} onTake={take} /></Page>}
         {phase === 'shop' && <Page title="Shop" color="#1467D6" {...box} onClose={close}><Shop save={save} till={till} /></Page>}
         {!!won && <Pressable accessibilityRole="button" accessibilityLabel="Continue" onPress={() => setWon('')} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(45,48,71,0.75)', alignItems: 'center', justifyContent: 'center' }]}><Pop tilt={-3}><Note color={YELL} style={{ padding: 26, alignItems: 'center' }}><T size={36}>{won}</T><T size={22}>is yours forever</T></Note></Pop><Bits /></Pressable>}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -width * 0.35, top: -height * 0.15, width: width * 1.7, height: height * 1.3, backgroundColor: YELL, borderLeftWidth: 26, borderRightWidth: 26, borderColor: INK, transform: [{ translateX: roll.interpolate({ inputRange: [0, 1, 2], outputRange: [-width * 2.1, 0, width * 2.1] }) }, { rotate: '-6deg' }] }} />
@@ -109,7 +120,7 @@ const FACES: [Mood, Mood][] = [['yell', 'mad'], ['mad', 'yell'], ['yell', 'yell'
 function Home({ save, width, height, top, bottom, today, sound, flip, to, label, onPlay, onExtra, open }: { save: Save; width: number; height: number; top: number; bottom: number; today: number; sound: boolean; flip: () => void; to: Place; label: string; onPlay: () => void; onExtra: () => void; open: (p: Phase) => void }) {
   const [beat, setBeat] = useState(0), done = doneToday(save, today), t = nextTape(save), line = fightOf({ is: 'flat', n: (save.solved + (beat >> 2)) % 40 }), big = Math.min(width * 0.44, height * 0.24);
   useEffect(() => { const id = setInterval(() => setBeat((n) => n + 1), 900); return () => clearInterval(id); }, []);
-  const tabs: [Phase, string, 'rooms' | 'tape' | 'mates' | 'shop'][] = [['rooms', 'Rooms', 'rooms'], ['tape', t && save.points >= t.price ? 'New!' : 'Tape', 'tape'], ['mates', 'Mates', 'mates'], ['shop', 'Shop', 'shop']];
+  const tabs: [Phase, string, 'rooms' | 'tape' | 'mates' | 'shop' | 'badges'][] = [['rooms', 'Rooms', 'rooms'], ['tape', t && save.points >= t.price ? 'New!' : 'Tape', 'tape'], ['badges', 'Badges', 'badges'], ['mates', 'Mates', 'mates'], ['shop', 'Shop', 'shop']];
   return (
     <View style={{ flex: 1, paddingTop: top + 8, paddingBottom: bottom + 10, paddingHorizontal: 14, justifyContent: 'space-between' }}>
       <Halves w={width} h={height} />
@@ -124,7 +135,7 @@ function Home({ save, width, height, top, bottom, today, sound, flip, to, label,
         <Btn label="Daily fights" color={RED} h={56} style={{ flex: 1 }} onPress={() => open('daily')}><Icon is="day" size={28} /><T size={20} color="#fff">{done === 3 ? 'All split!' : `Daily ${done}/3`}</T></Btn>
         {to.is !== 'extra' && <Btn label="Extra room" color="#8AF0C5" h={56} style={{ flex: 1 }} onPress={onExtra}><T size={20}>{save.bestClean > 1 ? `Extra, best ${save.bestClean}` : 'Extra room'}</T></Btn>}
       </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>{tabs.map(([p, text, is]) => <Pressable key={p} accessibilityRole="button" accessibilityLabel={p === 'mates' ? 'Roommates' : is[0].toUpperCase() + is.slice(1)} onPress={() => open(p)} style={{ flex: 1, height: 64, borderRadius: 4, borderWidth: 3, borderColor: INK, backgroundColor: text === 'New!' ? YELL : '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon is={is} size={30} /><T size={17}>{text}</T></Pressable>)}</View>
+      <View style={{ flexDirection: 'row', gap: 6 }}>{tabs.map(([p, text, is]) => <Pressable key={p} accessibilityRole="button" accessibilityLabel={p === 'mates' ? 'Roommates' : is[0].toUpperCase() + is.slice(1)} onPress={() => open(p)} style={{ flex: 1, height: 64, borderRadius: 4, borderWidth: 3, borderColor: INK, backgroundColor: text === 'New!' ? YELL : '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon is={is} size={30} /><T size={16}>{text}</T>{p === 'badges' && <Count save={save} />}</Pressable>)}</View>
     </View>
   );
 }

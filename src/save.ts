@@ -1,3 +1,4 @@
+import { nag } from './badges.ts';
 import { dayOf, noStreak, visit, type Streak } from './days.ts';
 import { shuffled, seeded } from './days.ts';
 import { makeRoom, unpack, type Room } from './rules.ts';
@@ -8,15 +9,16 @@ export type Mark = { stars: number; checks: number };
 export type Save = {
   v: 1; points: number; stars: Record<string, number>; daily: Record<string, (Mark | null)[]>; tapes: string[]; tape: string; packs: Pack[]; pair: string;
   streak: Streak; clean: number; bestClean: number; extra: number; solved: number; nudge: 'new' | 'on' | 'off';
+  firsts: number; badges: Record<string, number>;
 };
-export const newSave = (): Save => ({ v: 1, points: 0, stars: {}, daily: {}, tapes: ['blue'], tape: 'blue', packs: [], pair: 'pam', streak: noStreak(), clean: 0, bestClean: 0, extra: 0, solved: 0, nudge: 'new' });
+export const newSave = (): Save => ({ v: 1, points: 0, stars: {}, daily: {}, tapes: ['blue'], tape: 'blue', packs: [], pair: 'pam', streak: noStreak(), clean: 0, bestClean: 0, extra: 0, solved: 0, nudge: 'new', firsts: 0, badges: {} });
 export function readSave(text: string | null): Save {
   const s = newSave();
   try {
     const o = JSON.parse(text ?? '') as Save;
     if (o?.v !== 1) return s;
     const out = { ...s, ...o };
-    return [out.points, out.clean, out.bestClean, out.extra, out.solved].every(Number.isFinite) && [out.tapes, out.packs].every(Array.isArray) && !!out.stars && !!out.daily && !!out.streak ? out : s;
+    return [out.points, out.clean, out.bestClean, out.extra, out.solved, out.firsts].every(Number.isFinite) && [out.tapes, out.packs].every(Array.isArray) && !!out.stars && !!out.daily && !!out.streak && !!out.badges ? out : s;
   } catch { return s; }
 }
 
@@ -39,7 +41,7 @@ export type Took = { save: Save; points: number; bonus: number; better: boolean 
 /** A better result only pays the difference, so replaying an easy room earns nothing twice. */
 export function finish(s: Save, p: Place, stars: number, checks: number, today: number): Took {
   const was = starsOf(s, p), more = Math.max(0, stars - was);
-  const next: Save = { ...s, solved: s.solved + 1 };
+  const next: Save = { ...s, solved: s.solved + 1, firsts: s.firsts + (checks === 1 ? 1 : 0) };
   let points = more, bonus = 0;
   if (p.is === 'flat' || p.is === 'mansion') next.stars = { ...s.stars, [p.is + p.n]: Math.max(was, stars) };
   else if (p.is === 'daily') {
@@ -75,7 +77,7 @@ export function plan(s: Save, now: Date): { at: Date; title: string; body: strin
   return [0, 1, 2, 4, 7].flatMap((d, i) => {
     const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 19, 0);
     if (at.getTime() <= now.getTime() + 36e5 || (d === 0 && doneToday(s, today) === 3)) return [];
-    const [title, body] = TEXT[(today + d + i) % TEXT.length];
+    const [title, body] = (d === 2 && nag(s)) || TEXT[(today + d + i) % TEXT.length];
     return [{ at, title, body }];
   });
 }

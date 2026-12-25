@@ -99,12 +99,13 @@ export function TapeLine({ t, pts, w, roll = 0, torn }: { t: Tape; pts: [number,
 }
 export const Star = ({ size, on }: { size: number; on: boolean }) => <Svg width={size} height={size} viewBox="-20 -20 40 40"><Path d="M0 -16 L4.8 -5.6 L16 -4.6 L7.6 3 L10 14 L0 8.2 L-10 14 L-7.6 3 L-16 -4.6 L-4.8 -5.6Z" fill={on ? YELL : 'rgba(255,255,255,0.45)'} stroke={INK} strokeWidth={3} strokeLinejoin="round" /></Svg>;
 export const Swatch = ({ t, w, h }: { t: Tape; w: number; h: number }) => <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}><TapeLine t={t} pts={[[w * 0.14, h * 0.62], [w * 0.68, h * 0.46]]} w={h * 0.3} roll={h * 0.33} /></Svg>;
-export const Icon = ({ is, size = 28 }: { is: 'rooms' | 'tape' | 'mates' | 'shop' | 'back' | 'sound' | 'mute' | 'day'; size?: number }) => (
+export const Icon = ({ is, size = 28 }: { is: 'rooms' | 'tape' | 'mates' | 'shop' | 'back' | 'sound' | 'mute' | 'day' | 'badges'; size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 40 40"><G stroke={INK} strokeWidth={3.4} strokeLinejoin="round" strokeLinecap="round" fill="none">
     {is === 'rooms' ? <><Path d="M6 18 L20 6 L34 18 V35 H6Z" fill={PINK} /><Rect x={16} y={22} width={9} height={13} fill={YELL} /></>
       : is === 'tape' ? <><Circle cx={19} cy={19} r={14} fill={YELL} /><Circle cx={19} cy={19} r={5.5} fill="#fff" /><Path d="M19 33 H36" strokeWidth={5} /></>
       : is === 'mates' ? <><Circle cx={13} cy={17} r={9} fill={PINK} /><Circle cx={27} cy={21} r={9} fill={BLUE} /></>
       : is === 'shop' ? <><Path d="M6 14 H34 L31 35 H9Z" fill={BLUE} /><Path d="M13 18 V11 Q13 5 20 5 Q27 5 27 11 V18" /></>
+      : is === 'badges' ? <><Path d="M10 4 L18 22 M30 4 L22 22" stroke={PINK} strokeWidth={8} /><Circle cx={20} cy={25} r={11} fill={YELL} /><Path d="M20 19 l1.9 4 l4.3 .5 l-3.2 2.9 l.9 4.3 l-3.9 -2.2 l-3.9 2.2 l.9 -4.3 l-3.2 -2.9 l4.3 -.5Z" fill="#fff" strokeWidth={1.5} /></>
       : is === 'back' ? <Path d="M25 7 L11 20 L25 33" strokeWidth={6} />
       : is === 'day' ? <><Rect x={5} y={8} width={30} height={27} rx={4} fill="#fff" /><Path d="M5 17 H35 M13 4 V11 M27 4 V11" /></>
       : <><Path d="M6 15 H13 L23 7 V33 L13 25 H6Z" fill={INK} />{is === 'sound' ? <Path d="M28 14 Q33 20 28 26 M32 9 Q40 20 32 31" /> : <Path d="M28 15 L37 25 M37 15 L28 25" />}</>}
