@@ -7,18 +7,18 @@ import { FLAT, MANSION } from './rooms.ts';
 export type Pack = 'mansion' | 'drawer' | 'mates';
 export type Mark = { stars: number; checks: number };
 export type Save = {
-  v: 1; points: number; stars: Record<string, number>; daily: Record<string, (Mark | null)[]>; tapes: string[]; tape: string; packs: Pack[]; pair: string;
+  v: 1; points: number; stars: Record<string, number>; daily: Record<string, (Mark | null)[]>; tapes: string[]; tape: string; packs: Pack[]; tried: string[]; pair: string;
   streak: Streak; clean: number; bestClean: number; extra: number; solved: number; nudge: 'new' | 'on' | 'off';
   firsts: number; badges: Record<string, number>;
 };
-export const newSave = (): Save => ({ v: 1, points: 0, stars: {}, daily: {}, tapes: ['blue'], tape: 'blue', packs: [], pair: 'pam', streak: noStreak(), clean: 0, bestClean: 0, extra: 0, solved: 0, nudge: 'new', firsts: 0, badges: {} });
+export const newSave = (): Save => ({ v: 1, points: 0, stars: {}, daily: {}, tapes: ['blue'], tape: 'blue', packs: [], tried: [], pair: 'pam', streak: noStreak(), clean: 0, bestClean: 0, extra: 0, solved: 0, nudge: 'new', firsts: 0, badges: {} });
 export function readSave(text: string | null): Save {
   const s = newSave();
   try {
     const o = JSON.parse(text ?? '') as Save;
     if (o?.v !== 1) return s;
     const out = { ...s, ...o };
-    return [out.points, out.clean, out.bestClean, out.extra, out.solved, out.firsts].every(Number.isFinite) && [out.tapes, out.packs].every(Array.isArray) && !!out.stars && !!out.daily && !!out.streak && !!out.badges ? out : s;
+    return [out.points, out.clean, out.bestClean, out.extra, out.solved, out.firsts].every(Number.isFinite) && [out.tapes, out.packs, out.tried].every(Array.isArray) && !!out.stars && !!out.daily && !!out.streak && !!out.badges ? out : s;
   } catch { return s; }
 }
 

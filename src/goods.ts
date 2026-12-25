@@ -9,12 +9,18 @@ export const GOODS: Good[] = [
   { sku: 'tape_drawer', name: 'Tape Drawer', line: '10 loud rolls of tape', usd: '$0.99', gives: ['drawer'], color: '#2F7BD9' },
 ];
 export const SKUS = GOODS.map((g) => g.sku);
+export const AGAIN: string[] = [];
 export const hasGood = (s: Save, g: Good) => g.gives.every((p) => s.packs.includes(p));
 /** The store can report one payment many times, so a second time returns the same save. */
 export function grant(s: Save, sku: string): Save {
   const g = GOODS.find((x) => x.sku === sku);
   return !g || hasGood(s, g) ? s : { ...s, packs: [...new Set([...s.packs, ...g.gives])] };
 }
+/** Parts that can be tried for one round, best first. */
+export const TRY = ['new_roommates', 'petty_mansion', 'tape_drawer'];
+export const untried = (s: Save) => TRY.filter((sku) => !s.tried.includes(sku) && !hasGood(s, GOODS.find((g) => g.sku === sku)!));
+/** What is on the table with this pack. It is shown for a free round and only kept after a payment. */
+export const lend = (s: Save, sku: string): Save => (sku === 'new_roommates' ? { ...s, pair: 'boo' } : sku === 'tape_drawer' ? { ...s, tape: 'disco' } : s);
 
 /** `base` is the tape, `over` the print on it; `dash` is measured in tape widths. A price of -1 is the paid drawer. */
 export type Tape = { id: string; name: string; price: number; base: string; over?: string; dash?: [number, number]; wide?: number; core?: string };

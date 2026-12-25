@@ -99,6 +99,7 @@ const Art = ({ sku }: { sku: string }) => sku === 'tape_drawer' ? <View style={{
   : <View style={{ flexDirection: 'row', alignItems: 'center' }}><Head id="vamp" mood="yell" size={54} /><View style={{ marginLeft: -8 }}><Swatch t={TAPES.find((t) => t.id === 'bacon')!} w={50} h={40} /></View></View>;
 export function Shop({ save, till }: { save: Save; till: Till }) {
   useEffect(() => { till.look(); }, []);
+  const off = till.off(GOODS[0], GOODS.slice(1).filter((g) => !hasGood(save, g)));
   const links: [string, () => void][] = [[till.busy === 'restore' ? 'Restoring...' : 'Restore purchases', till.bringBack], ['Privacy', () => { Linking.openURL(`${SITE}privacy.html`).catch(() => {}); }], ['Support', () => { Linking.openURL(SITE).catch(() => {}); }]];
   return (
     <View style={{ flex: 1, justifyContent: 'space-evenly' }}>
@@ -108,6 +109,7 @@ export function Shop({ save, till }: { save: Save; till: Till }) {
           <View style={{ flex: 1 }}><T size={24}>{g.name}</T><T size={15}>{g.line}</T>
             {hasGood(save, g) ? <T size={20} color="#0B7A5A" style={{ marginTop: 8 }}>Yours forever</T> : <Btn label={till.busy === g.sku ? '...' : till.price(g.sku, g.usd)} color={RED} text="#fff" size={20} h={38} style={{ marginTop: 3, marginRight: 8 }} off={!!till.busy} onPress={() => till.pay(g.sku)} />}
           </View>
+          {i === 0 && off > 0 && !hasGood(save, g) && <View style={{ position: 'absolute', right: 6, top: -12, transform: [{ rotate: '5deg' }], backgroundColor: RED, borderWidth: 3, borderColor: INK, paddingHorizontal: 9 }}><T size={18} color="#fff">{`SAVE ${off}%`}</T></View>}
         </Note></Pop>
       ))}
       <T size={17} color="#fff" style={{ textAlign: 'center' }}>One payment. No ads, no subscription.</T>

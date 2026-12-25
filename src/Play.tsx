@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, PanResponder, Pressable, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { BLUE, Head, INK, PINK, RED, Star, TapeLine, Thing, YELL, type Mood, type Pair } from './art';
@@ -21,11 +21,11 @@ const Things = memo(({ room, cell, wrong }: { room: Room; cell: number; wrong: n
 export type Done = { stars: 1 | 2 | 3; checks: number };
 type Props = {
   room: Room; title: string; pair: Pair; fight: [string, string]; tape: string; lesson: number; width: number; height: number; top: number; bottom: number;
-  streak?: string; onDone: (d: Done) => void; onNext: () => void; onRedo: () => void; onQuit: () => void; next: string; reward: { points: number; bonus: number; total: string } | null; extra?: { label: string; go: () => void } | null;
+  streak?: string; onDone: (d: Done) => void; onNext: () => void; onRedo: () => void; onQuit: () => void; next: string; reward: { points: number; bonus: number; total: string } | null; extra?: { label: string; go: () => void } | null; offer?: ReactNode;
 };
 const RULES = ['Drag from the top wall to the bottom wall', 'Pink things left of the tape, blue things right', 'Both sides need the same number of pizza slices'];
 
-export function Play({ room, title, pair, fight, tape, lesson, width, height, top, bottom, streak, onDone, onNext, onRedo, onQuit, next, reward, extra }: Props) {
+export function Play({ room, title, pair, fight, tape, lesson, width, height, top, bottom, streak, onDone, onNext, onRedo, onQuit, next, reward, extra, offer }: Props) {
   const cell = Math.floor(Math.min((width - 40) / room.w, (height - top - bottom - 330) / room.h, 92)), rw = cell * room.w, rh = cell * room.h, pad = 18, t = tapeOf(tape), wide = Math.max(10, cell * 0.2);
   const [path, setPath] = useState<number[]>([]), [tip, setTip] = useState<[number, number] | null>(null), [bad, setBad] = useState<Extract<Verdict, { ok: false }> | null>(null), [checks, setChecks] = useState(0), [stars, setStars] = useState<0 | 1 | 2 | 3>(0), [wave, setWave] = useState(-1), [hints, setHints] = useState(0);
   const line = useRef<number[]>([]), live = useRef(true), hold = useRef(false), tries = useRef(0), shake = useRef(new Animated.Value(0)).current, hand = useRef(new Animated.Value(0)).current, begin = useRef<[number, number]>([0, 0]), help = useRef(0), alive = useRef(true);
@@ -129,6 +129,7 @@ export function Play({ room, title, pair, fight, tape, lesson, width, height, to
       <View style={{ height: 118, paddingHorizontal: 16, justifyContent: 'flex-end' }}>
         {reward ? (
           <>
+            {offer && <Pop wait={900} style={{ position: 'absolute', left: 14, right: 14, bottom: 114 }}>{offer}</Pop>}
             <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', height: 50, gap: 2 }}>{[1, 2, 3].map((n) => <Pop key={n} wait={n * 170 - 50}><Star size={48} on={n <= stars} /></Pop>)}<Pop wait={620} style={{ marginLeft: 8 }}><T size={18} color="#fff" lines={2}>{`${reward.points || reward.bonus ? `+${reward.points + reward.bonus}` : 'Split!'}${reward.bonus ? ' bonus!' : ''}\n${reward.total}`}</T></Pop></View>
             <View style={{ flexDirection: 'row', gap: 10 }}>{(extra || stars < 3) && <Btn label={extra?.label ?? 'Redo'} size={20} h={58} color="#fff" style={{ width: 104 }} onPress={extra?.go ?? onRedo} />}<Btn label={next} size={27} h={58} tilt={-1} style={{ flex: 1 }} onPress={onNext} /></View>
           </>

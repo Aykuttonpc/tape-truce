@@ -6,11 +6,13 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { BLUE, Icon, INK, pairOf, PINK, RED, YELL, type Mood } from './src/art';
 import { dayOf } from './src/days';
 import { buzz, NATIVE } from './src/feel';
-import { buyTape, GOODS, grant, hasTape, nextTape, TAPES } from './src/goods';
+import { freeTry } from './src/deal';
+import { buyTape, GOODS, grant, hasGood, hasTape, lend, nextTape, TAPES, untried } from './src/goods';
 import { Badges, Count } from './src/Badges';
 import { BADGES, prizeOf } from './src/badges';
 import { claim, closest, stepOf, waiting, type Badge } from './src/climb';
 import { useKeep } from './src/keep';
+import { Offer } from './src/Offer';
 import { Play, Versus } from './src/Play';
 import { askNudges, setNudges } from './src/remind';
 import type { Room } from './src/rules';
@@ -30,12 +32,12 @@ export default function App() {
 function Game() {
   const [font] = useFonts(FONTS), win = useWindowDimensions(), edge = useSafeAreaInsets(), width = Math.min(win.width, 480), height = win.height;
   const [phase, setPhase] = useState<Phase>('load'), at = useRef<Phase>('load'), from = useRef<Phase>('home');
-  const [game, setGame] = useState<Game | null>(null), [took, setTook] = useState<Took | null>(null), [won, setWon] = useState('');
+  const [game, setGame] = useState<Game | null>(null), [took, setTook] = useState<Took | null>(null), [won, setWon] = useState(''), [lent, setLent] = useState<string | null>(null);
   const roll = useRef(new Animated.Value(0)).current, busy = useRef(false), games = useRef(0);
   const { save, now, keep, sure, ready, sound, flipSound } = useKeep<Save>(newSave, readSave, () => go('home'));
   const till = useTill(ready, async (sku, asked) => {
     const next = grant(now.current, sku);
-    if (next !== now.current) keep(next);
+    if (next !== now.current) keep(asked ? lend(next, sku) : next);
     await sure();
     if (asked) { play('buy'); buzz('good'); setWon(GOODS.find((g) => g.sku === sku)?.name ?? ''); }
   });
@@ -52,16 +54,18 @@ function Game() {
   const shop = () => { play('tap'); from.current = at.current; cut(() => go('shop')); };
   const close = () => { play('tap'); const to = at.current === 'shop' ? from.current : 'home'; cut(() => go(to)); };
 
-  function start(place: Place) {
-    setTook(null);
+  function start(place: Place, sku: string | null = null) {
+    if (sku) keep({ ...now.current, tried: [...now.current.tried, sku] });
+    setLent(sku); setTook(null);
     setGame({ id: ++games.current, place, room: roomOf(place), lesson: place.is === 'flat' ? place.n : 9 });
     go('play');
   }
   const enter = (place: Place) => { play('start'); cut(() => start(place)); };
+  const tryOut = (sku: string) => { play('start'); cut(() => start(sku === 'petty_mansion' ? { is: 'mansion', n: nextIn(now.current, 'mansion') } : onward(now.current), sku)); };
   const today = dayOf(new Date()), flat = nextIn(save, 'flat'), manor = nextIn(save, 'mansion'), mansion = save.packs.includes('mansion');
   /** What PLAY does: the next room, then the mansion if it is open, then endless extra rooms. */
   const onward = (s: Save): Place => { const f = nextIn(s, 'flat'), m = nextIn(s, 'mansion'); return f < listOf('flat').length ? { is: 'flat', n: f } : s.packs.includes('mansion') && m < listOf('mansion').length ? { is: 'mansion', n: m } : { is: 'extra', n: s.clean }; };
-  const after = (p: Place, s: Save): Place | null => p.is === 'daily' ? (p.n < 2 ? { ...p, n: p.n + 1 } : null) : p.is === 'extra' ? { is: 'extra', n: s.clean } : p.n + 1 < listOf(p.is).length ? { is: p.is, n: p.n + 1 } : onward(s);
+  const after = (p: Place, s: Save): Place | null => p.is === 'daily' ? (p.n < 2 ? { ...p, n: p.n + 1 } : null) : p.is === 'extra' ? { is: 'extra', n: s.clean } : p.n + 1 < listOf(p.is).length && (p.is === 'flat' || s.packs.includes('mansion')) ? { is: p.is, n: p.n + 1 } : onward(s);
   const named = (p: Place) => (p.is === 'flat' ? `Room ${p.n + 1}` : p.is === 'mansion' ? `Mansion ${p.n + 1}` : p.is === 'daily' ? `${p.day === today ? 'Today' : `Day ${p.day + 1}`}: ${TOUGH[p.n]}` : 'Extra room');
   const near = closest(save, BADGES);
   const useIt = (id: string) => {
@@ -91,17 +95,19 @@ function Game() {
   if (Platform.OS === 'web') Object.assign((globalThis as any).__tape ??= {}, { now, keep, go, start, at, game });
 
   if (!ready || (!font && Platform.OS === 'web')) return <View style={{ flex: 1, backgroundColor: PINK }} />;
-  const box = { top: edge.top, bottom: edge.bottom }, inner = height - edge.top - edge.bottom - 70, pair = pairOf(save.pair);
+  const box = { top: edge.top, bottom: edge.bottom }, inner = height - edge.top - edge.bottom - 70, shown = lent ? lend(save, lent) : save, pair = pairOf(shown.pair);
+  const deal = !took || (took.save.solved < 5 && !lent) ? undefined : GOODS.find((g) => g.sku === (lent && !hasGood(save, g) ? lent : lent ? '' : freeTry(save.solved, untried(save))));
   const tape = nextTape(save), gap = tape ? tape.price - save.points : 0, next = game && took ? after(game.place, save) : null;
   return (
     <View style={{ flex: 1, backgroundColor: INK, alignItems: 'center' }}>
       <View style={{ width, flex: 1, overflow: 'hidden' }}>
         {phase === 'home' && <Home save={save} width={width} height={height} {...box} today={today} sound={sound} flip={flipSound} to={onward(save)} label={named(onward(save))} onPlay={() => enter(onward(save))} onExtra={() => enter({ is: 'extra', n: save.clean })} open={open} />}
-        {phase === 'play' && game && <Play key={game.id} room={game.room} title={named(game.place)} pair={pair} fight={fightOf(game.place)} tape={save.tape} lesson={game.lesson} width={width} height={height} {...box}
+        {phase === 'play' && game && <Play key={game.id} room={game.room} title={named(game.place)} pair={pair} fight={fightOf(game.place)} tape={shown.tape} lesson={game.lesson} width={width} height={height} {...box}
           streak={game.place.is === 'extra' && save.clean > 0 ? `x${save.clean}` : undefined}
           onDone={(d) => { const t = finish(now.current, game.place, d.stars, d.checks, today); keep(t.save); setTook(t); if (t.bonus) play('day'); }}
           reward={took && { points: took.points, bonus: took.bonus, total: !tape ? `${save.points} stars` : gap <= 0 ? `${tape.name} tape is ready!` : save.solved < 2 ? 'stars buy tape' : near && near.step.part > 0.6 ? `${near.badge.name} ${near.step.have}/${near.step.need}` : `${gap} to ${tape.name} tape` }}
           extra={took && waiting(save, BADGES) ? { label: 'Badge!', go: () => open('badges') } : took && tape && gap <= 0 && save.solved > 2 ? { label: 'Tape!', go: () => open('tape') } : null}
+          offer={deal && <Offer good={deal} keep={!!lent} till={till} onTry={() => tryOut(deal.sku)} />}
           next={next ? 'NEXT FIGHT' : 'ALL DONE'} onNext={() => (next ? enter(next) : open('daily'))} onRedo={() => { play('tap'); setTook(null); setGame({ ...game, id: ++games.current }); }} onQuit={close} />}
         {phase === 'rooms' && <Page title="Rooms" color="#7B3FE4" {...box} right={<Points n={save.points} />} onClose={close}><Rooms save={save} onPick={enter} onShop={shop} /></Page>}
         {phase === 'daily' && <Page title="Daily fights" color="#0FA38C" {...box} right={<Points n={save.points} />} onClose={close}><Daily save={save} today={today} onPick={enter} onNudge={() => { askNudges().then((ok) => keep({ ...now.current, nudge: ok ? 'on' : 'off' })).catch(() => keep({ ...now.current, nudge: 'off' })); }} /></Page>}
